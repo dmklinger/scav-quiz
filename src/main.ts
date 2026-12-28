@@ -344,6 +344,12 @@ const makeIntro = () => {
             .attr("id", "sample-size-50")
             .text("Large (50)")
             .on("click", (_) => selectSampleSize(50));
+    d3.select("#sample-size-options")
+        .append("div")
+            .attr("class", "sample-size-option unselected")
+            .attr("id", "sample-size-50")
+            .text("Very Large (100)")
+            .on("click", (_) => selectSampleSize(100));
     d3.select("#content-body")
         .append("div")
             .attr("id", "start-button")
