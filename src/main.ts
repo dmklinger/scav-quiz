@@ -36,6 +36,93 @@ const selectSampleSize = (n: number) => {
         .attr("class", "sample-size-option selected");
 };
 
+const guessPlot = (container: string, size = 320) => {
+
+    interface Point {
+        item: ScavItem;
+        guess: number;
+    }
+
+    const margin = { top: 12, right: 12, bottom: 40, left: 52 };
+
+    const points: Point[] = quizItems
+        .map((item, i) => ({ item, guess: guesses[i] }))
+        .filter((p) => Number.isFinite(p.guess));
+
+    const root = d3.select(container);
+    root.selectAll("svg.guess-plot").remove();
+    if (points.length === 0) return;
+
+    const years = points.flatMap((p) => [p.item.year, p.guess]);
+    const min = d3.min(years)!;
+    const max = d3.max(years)!;
+    const pad = Math.max(1, Math.ceil((max - min) * 0.05));
+    const domain = [min - pad, max + pad];
+
+    const x = d3.scaleLinear(domain, [margin.left, size - margin.right]);
+    const y = d3.scaleLinear(domain, [size - margin.bottom, margin.top]);
+
+    const ticks = x.ticks(5).filter(Number.isInteger);
+    const formatYear = d3.format("d");
+
+    const svg = root
+        .append("svg")
+        .attr("class", "guess-plot")
+        .attr("viewBox", `0 0 ${size} ${size}`)
+        .attr("width", size)
+        .attr("height", size)
+        .attr("role", "img")
+        .attr("aria-label", "Scatter plot of guessed year against actual year")
+        .style("max-width", "100%")
+        .style("height", "auto");
+
+    svg.append("g")
+        .attr("transform", `translate(0,${size - margin.bottom})`)
+        .call(d3.axisBottom<number>(x).tickValues(ticks).tickFormat(formatYear));
+
+    svg.append("g")
+        .attr("transform", `translate(${margin.left},0)`)
+        .call(d3.axisLeft<number>(y).tickValues(ticks).tickFormat(formatYear));
+
+    svg.append("text")
+        .attr("x", (margin.left + size - margin.right) / 2)
+        .attr("y", size - 6)
+        .attr("text-anchor", "middle")
+        .attr("font-size", 12)
+        .attr("fill", "currentColor")
+        .text("Actual year");
+
+    svg.append("text")
+        .attr("transform", "rotate(-90)")
+        .attr("x", -(margin.top + size - margin.bottom) / 2)
+        .attr("y", 12)
+        .attr("text-anchor", "middle")
+        .attr("font-size", 12)
+        .attr("fill", "currentColor")
+        .text("Guessed year");
+
+    svg.append("line")
+        .attr("x1", x(domain[0]))
+        .attr("y1", y(domain[0]))
+        .attr("x2", x(domain[1]))
+        .attr("y2", y(domain[1]))
+        .attr("stroke", "currentColor")
+        .attr("stroke-opacity", 0.35)
+        .attr("stroke-dasharray", "4 4");
+
+    svg.append("g")
+        .selectAll("circle")
+        .data(points)
+        .join("circle")
+        .attr("cx", (p) => x(p.item.year))
+        .attr("cy", (p) => y(p.guess))
+        .attr("r", 4)
+        .attr("fill", "steelblue")
+        .attr("fill-opacity", 0.7)
+        .append("title") // native hover tooltip
+        .text((p) => `${p.item.text}\nActual: ${p.item.year}\nGuessed: ${p.guess}`);
+};
+
 const makeResultsPage = () => {
     d3.select("#content-body")
         .selectAll("*")
@@ -83,6 +170,9 @@ const makeResultsPage = () => {
             .attr("class", "text")
             .attr("id", "content-body-questionable-footnote")
             .text("*within a five year period centered on the correct year");
+
+    guessPlot("#content-body");
+    
     d3.select("#content-body")
         .append("div")
             .attr("class", "text")
@@ -100,7 +190,14 @@ const makeResultsPage = () => {
         d3.select("#content-body")
             .append("div")
                 .attr("class", "text item-detail-guess")
-                .text(`You guessed ${guess}, with an error of ${error} years`);
+                .text((_) => {
+                    if (error == 0)
+                        return `You guessed ${guess}, exactly right!`;
+                    else if (error == 1)
+                        return `You guessed ${guess}, with an error of ${error} year`;
+                    else
+                        return `You guessed ${guess}, with an error of ${error} years`;
+                });
     }
 
     d3.select("#content-body")
